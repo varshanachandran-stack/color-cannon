@@ -99,7 +99,31 @@ const PROJECTILE_CONFIG = {
   speed: 620,
 };
 
-// Phase 8 & 9: Incoming colored targets
+// Phase 14: Level definitions (Level 1 is beginner-friendly)
+const LEVEL_CONFIGS = {
+  1: {
+    name: "LEVEL 1 • WARM-UP",
+    allowedColorIndexes: [0, 2, 3], // Basic colors: Red, Green, Cyan
+    minSpeed: 42,
+    maxSpeed: 70,
+    maxDrift: 12,
+    spawnInterval: 2.1,
+    hint: "Use ←/→ or A/D to move • 1-5 / Q-E for color • Space to shoot",
+  },
+  default: {
+    name: "ARCADE MODE",
+    allowedColorIndexes: [0, 1, 2, 3, 4], // All 5 colors
+    minSpeed: 70,
+    maxSpeed: 150,
+    maxDrift: 40,
+    spawnInterval: 1.15,
+    hint: "",
+  },
+};
+
+function getCurrentLevelConfig() {
+  return LEVEL_CONFIGS[gameState.level] || LEVEL_CONFIGS.default;
+}
 const targets = [];
 const TARGET_CONFIG = {
   radius: 18,
@@ -456,11 +480,11 @@ function spawnTarget() {
   // Skip spawning this cycle if all lanes are temporarily occupied near the top
   if (chosenX === null) return;
 
-  const colorObj = SHOOT_COLORS[Math.floor(Math.random() * SHOOT_COLORS.length)];
-  const vy =
-    TARGET_CONFIG.minSpeed +
-    Math.random() * (TARGET_CONFIG.maxSpeed - TARGET_CONFIG.minSpeed);
-  const vx = (Math.random() * 2 - 1) * TARGET_CONFIG.maxDrift;
+  const cfg = getCurrentLevelConfig();
+  const pool = cfg.allowedColorIndexes.map((idx) => SHOOT_COLORS[idx]);
+  const colorObj = pool[Math.floor(Math.random() * pool.length)];
+  const vy = cfg.minSpeed + Math.random() * (cfg.maxSpeed - cfg.minSpeed);
+  const vx = (Math.random() * 2 - 1) * cfg.maxDrift;
 
   targets.push({
     x: chosenX,
@@ -578,11 +602,11 @@ function update(dt) {
     fireProjectile();
   }
 
-  // Spawn incoming targets on an interval
+  // Spawn incoming targets on an interval tuned to the current level
   targetSpawnTimer -= dt;
   if (targetSpawnTimer <= 0) {
     spawnTarget();
-    targetSpawnTimer = TARGET_CONFIG.spawnInterval;
+    targetSpawnTimer = getCurrentLevelConfig().spawnInterval;
   }
 
   // Move targets and keep them inside canvas boundaries
@@ -909,6 +933,27 @@ function render() {
   drawTargets();
   drawProjectiles();
   drawFeedback();
+  if (gameState.isRunning && gameState.level === 1 && gameState.score === 0) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+    ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+      LEVEL_CONFIGS[1].name,
+      GAME_CONFIG.width / 2,
+      GAME_CONFIG.height - GAME_CONFIG.floorHeight - 92
+    );
+    ctx.fillStyle = "rgba(56, 189, 248, 0.78)";
+    ctx.font = "500 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+      LEVEL_CONFIGS[1].hint,
+      GAME_CONFIG.width / 2,
+      GAME_CONFIG.height - GAME_CONFIG.floorHeight - 70
+    );
+    ctx.restore();
+  }
+
   drawCannon();
 }
 
@@ -943,7 +988,7 @@ function resetGame() {
   projectiles.length = 0;
   particles.length = 0;
   floatingTexts.length = 0;
-  targetSpawnTimer = 0.6;
+  targetSpawnTimer = 1.6; // Give beginners a moment to read controls before first target
 
   cannon.x = GAME_CONFIG.width / 2;
   cannon.fireTimer = 0;
