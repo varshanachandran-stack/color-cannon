@@ -17,6 +17,7 @@ const selectedColorDotEl = document.getElementById("selectedColorDot");
 const colorPaletteEl = document.getElementById("colorPalette");
 const statusTextEl = document.getElementById("statusText");
 const muteBtn = document.getElementById("muteBtn");
+const footerRestartBtn = document.getElementById("footerRestartBtn");
 const startBtn = document.getElementById("startBtn");
 
 // Phase 3 & 13: Menu & modal elements
@@ -1301,23 +1302,27 @@ function handleMissedTarget(x, y) {
 
 /**
  * Resets active round state for a fresh game while preserving bestScore.
+ * Pass a level (1 or 2+) to restart that specific level cleanly.
  */
-function resetGame() {
+function resetGame(targetLevel = 1) {
   gameState.score = 0;
-  gameState.level = 1;
+  gameState.level = targetLevel;
   gameState.misses = 0;
-  gameState.timeRemaining = null;
+  gameState.timeRemaining = targetLevel >= 2 ? gameState.timeLimit : null;
   gameState.lives = gameState.maxLives;
 
   targets.length = 0;
   projectiles.length = 0;
   particles.length = 0;
   floatingTexts.length = 0;
-  targetSpawnTimer = 1.6; // Give beginners a moment to read controls before first target
+  stageShiftTime = 0;
+  targetSpawnTimer = targetLevel === 1 ? 1.6 : 1.0;
 
   cannon.x = GAME_CONFIG.width / 2;
   cannon.fireTimer = 0;
   cannon.recoil = 0;
+  cannon.muzzleFlash = 0;
+  selectColor(3); // Reset selected shooting color to default Cyan
   clampCannonToBounds();
 
   updateHUD();
@@ -1451,6 +1456,12 @@ function init() {
     } else if (gameState.isRunning) {
       startMusic();
     }
+  });
+
+  footerRestartBtn?.addEventListener("click", () => {
+    const levelToRestart = gameState.level >= 2 ? 2 : 1;
+    resetGame(levelToRestart);
+    setActiveScreen(null);
   });
 
   startBtn?.addEventListener("click", () => {
