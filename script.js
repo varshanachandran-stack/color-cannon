@@ -55,8 +55,18 @@ const cannon = {
   angle: -Math.PI / 2, // Straight up
   minAngle: -Math.PI + 0.22,
   maxAngle: -0.22,
+  speed: 380, // Pixels per second for smooth movement
   currentColor: ORB_COLORS[3], // Cyan default
 };
+
+// Phase 5: Keyboard input state for smooth movement
+const input = {
+  left: false,
+  right: false,
+};
+
+let lastFrameTime = 0;
+let animationFrameId = null;
 
 /**
  * Keeps the cannon position and barrel angle strictly within game boundaries.
@@ -296,6 +306,51 @@ function drawTitleOverlay() {
 }
 
 /**
+ * Updates game logic each frame using delta time for smooth movement.
+ */
+function update(dt) {
+  if (!gameState.isRunning) return;
+
+  let direction = 0;
+  if (input.left) direction -= 1;
+  if (input.right) direction += 1;
+
+  if (direction !== 0) {
+    cannon.x += direction * cannon.speed * dt;
+    clampCannonToBounds();
+  }
+}
+
+/**
+ * Main animation loop powered by requestAnimationFrame.
+ */
+function gameLoop(timestamp) {
+  if (!lastFrameTime) lastFrameTime = timestamp;
+  const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05); // Cap dt for tab switches
+  lastFrameTime = timestamp;
+
+  update(dt);
+  render();
+
+  animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+/**
+ * Handles keyboard press/release events for Arrow keys and A/D controls.
+ */
+function handleKeyChange(event, isPressed) {
+  const key = event.key.toLowerCase();
+
+  if (key === "arrowleft" || key === "a") {
+    input.left = isPressed;
+    if (key === "arrowleft") event.preventDefault();
+  } else if (key === "arrowright" || key === "d") {
+    input.right = isPressed;
+    if (key === "arrowright") event.preventDefault();
+  }
+}
+
+/**
  * Renders the current canvas frame.
  */
 function render() {
@@ -314,6 +369,11 @@ function setActiveScreen(screen) {
 
   gameState.isRunning = screen === null;
 
+  if (!gameState.isRunning) {
+    input.left = false;
+    input.right = false;
+  }
+
   if (startBtn) {
     startBtn.textContent = gameState.isRunning ? "MENU" : "PLAY";
   }
@@ -326,7 +386,7 @@ function setActiveScreen(screen) {
     } else if (screen === "exit") {
       statusTextEl.textContent = "Game exited — return to menu anytime";
     } else {
-      statusTextEl.textContent = "Stage active — aim with mouse or touch • Click to fire";
+      statusTextEl.textContent = "Move: Arrow Keys or A / D";
     }
   }
 
@@ -371,6 +431,17 @@ function init() {
   startBtn?.addEventListener("click", () => {
     setActiveScreen(gameState.isRunning ? "menu" : null);
   });
+
+  window.addEventListener("keydown", (event) => handleKeyChange(event, true));
+  window.addEventListener("keyup", (event) => handleKeyChange(event, false));
+  window.addEventListener("blur", () => {
+    input.left = false;
+    input.right = false;
+  });
+
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  lastFrameTime = 0;
+  animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 init();
