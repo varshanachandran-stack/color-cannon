@@ -2,28 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Color Cannon</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="game-wrapper">
-    <header class="game-header">
-      <h1 class="game-title">Color Cannon</h1>
-      <div class="hud">
-        <span class="hud-item">Score: <strong id="score">0</strong></span>
-        <span class="hud-item">Level: <strong id="level">1</strong></span>
+  <div class="game-shell">
+    <header class="arcade-hud">
+      <div class="hud-brand">
+        <span class="brand-dot"></span>
+        <h1 class="game-title">Color Cannon</h1>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <strong id="score" class="stat-value">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <strong id="bestScore" class="stat-value accent">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">LVL</span>
+          <strong id="level" class="stat-value">1</strong>
+        </div>
+        <div class="stat-pill lives-pill">
+          <span class="stat-label">LIVES</span>
+          <div id="lives" class="lives-dots" aria-label="Lives remaining">
+            <span class="life-dot active"></span>
+            <span class="life-dot active"></span>
+            <span class="life-dot active"></span>
+          </div>
+        </div>
       </div>
     </header>
 
-    <main class="canvas-container">
-      <canvas id="gameCanvas" width="800" height="600" aria-label="Color Cannon Game Canvas">
-        Your browser does not support the HTML5 Canvas element.
-      </canvas>
+    <main class="stage-container">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="800" height="600" aria-label="Color Cannon Game Canvas">
+          Your browser does not support the HTML5 Canvas element.
+        </canvas>
+      </div>
     </main>
 
-    <footer class="game-footer">
-      <p id="statusText">Phase 1 Ready — Canvas initialized</p>
+    <footer class="arcade-footer">
+      <p id="statusText" class="status-hint">Aim with mouse or touch • Click to fire</p>
+      <div class="footer-actions">
+        <button id="startBtn" class="arcade-btn" type="button">PLAY</button>
+      </div>
     </footer>
   </div>
 
