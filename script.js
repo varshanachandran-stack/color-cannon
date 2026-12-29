@@ -86,6 +86,18 @@ const PROJECTILE_CONFIG = {
   speed: 620,
 };
 
+// Phase 8: Incoming colored targets
+const targets = [];
+const TARGET_CONFIG = {
+  radius: 18,
+  minSpeed: 65,
+  maxSpeed: 155,
+  maxDrift: 45,
+  spawnInterval: 1.25, // Seconds between target spawns
+  margin: 12,
+};
+let targetSpawnTimer = 0;
+
 let lastFrameTime = 0;
 let animationFrameId = null;
 
@@ -391,6 +403,78 @@ function drawProjectiles() {
 }
 
 /**
+ * Spawns a new incoming colored target at a random horizontal position
+ * with a randomized downward speed and subtle horizontal drift.
+ */
+function spawnTarget() {
+  const radius = TARGET_CONFIG.radius;
+  const minX = radius + TARGET_CONFIG.margin;
+  const maxX = GAME_CONFIG.width - radius - TARGET_CONFIG.margin;
+  const x = minX + Math.random() * (maxX - minX);
+  const y = radius + 6;
+
+  const colorObj = SHOOT_COLORS[Math.floor(Math.random() * SHOOT_COLORS.length)];
+  const vy =
+    TARGET_CONFIG.minSpeed +
+    Math.random() * (TARGET_CONFIG.maxSpeed - TARGET_CONFIG.minSpeed);
+  const vx = (Math.random() * 2 - 1) * TARGET_CONFIG.maxDrift;
+
+  targets.push({
+    x,
+    y,
+    vx,
+    vy,
+    radius,
+    color: colorObj.hex,
+    colorName: colorObj.name,
+  });
+}
+
+/**
+ * Draws all active incoming colored targets inside the canvas arena.
+ */
+function drawTargets() {
+  for (const t of targets) {
+    ctx.save();
+
+    // Outer glowing ring
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Filled core
+    const grad = ctx.createRadialGradient(
+      t.x - t.radius * 0.25,
+      t.y - t.radius * 0.25,
+      2,
+      t.x,
+      t.y,
+      t.radius
+    );
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    grad.addColorStop(0.4, t.color);
+    grad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.radius - 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp center dot for arcade target feel
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/**
  * Updates game logic each frame using delta time for smooth movement.
  */
 function update(dt) {
@@ -415,6 +499,37 @@ function update(dt) {
 
   if (input.fire) {
     fireProjectile();
+  }
+
+  // Spawn incoming targets on an interval
+  targetSpawnTimer -= dt;
+  if (targetSpawnTimer <= 0) {
+    spawnTarget();
+    targetSpawnTimer = TARGET_CONFIG.spawnInterval;
+  }
+
+  // Move targets and keep them inside canvas boundaries
+  const floorY = GAME_CONFIG.height - GAME_CONFIG.floorHeight;
+  for (let i = targets.length - 1; i >= 0; i -= 1) {
+    const t = targets[i];
+    t.x += t.vx * dt;
+    t.y += t.vy * dt;
+
+    // Bounce off left and right canvas walls
+    const minX = t.radius + TARGET_CONFIG.margin;
+    const maxX = GAME_CONFIG.width - t.radius - TARGET_CONFIG.margin;
+    if (t.x < minX) {
+      t.x = minX;
+      t.vx = Math.abs(t.vx);
+    } else if (t.x > maxX) {
+      t.x = maxX;
+      t.vx = -Math.abs(t.vx);
+    }
+
+    // Remove targets that reach the launch deck
+    if (t.y + t.radius >= floorY) {
+      targets.splice(i, 1);
+    }
   }
 
   // Move projectiles upward and remove off-screen ones
@@ -534,6 +649,7 @@ function handleKeyChange(event, isPressed) {
  */
 function render() {
   drawBackground();
+  drawTargets();
   drawProjectiles();
   drawCannon();
 }
