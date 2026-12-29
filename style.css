@@ -323,6 +323,24 @@ body {
   transform: translateY(0);
 }
 
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arcade-btn.ghost {
+  background: rgba(30, 41, 59, 0.85);
+  color: var(--text-primary);
+  border-color: rgba(148, 163, 184, 0.4);
+  box-shadow: none;
+}
+
+.arcade-btn.ghost.muted {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
 /* Phase 3: Main Menu & Arcade Overlays */
 .menu-overlay {
   position: absolute;

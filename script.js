@@ -16,6 +16,7 @@ const selectedColorNameEl = document.getElementById("selectedColorName");
 const selectedColorDotEl = document.getElementById("selectedColorDot");
 const colorPaletteEl = document.getElementById("colorPalette");
 const statusTextEl = document.getElementById("statusText");
+const muteBtn = document.getElementById("muteBtn");
 const startBtn = document.getElementById("startBtn");
 
 // Phase 3 & 13: Menu & modal elements
@@ -116,7 +117,79 @@ const cannon = {
   fireCooldown: 0.25, // Seconds between shots
   fireTimer: 0,
   recoil: 0,
+  muzzleFlash: 0, // Phase 20: Brief muzzle flash intensity
 };
+
+// Phase 20: Web Audio API sound effects & background music synth
+let audioCtx = null;
+let isMuted = false;
+let musicIntervalId = null;
+let musicStep = 0;
+const MUSIC_NOTES = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23];
+
+function getAudioContext() {
+  if (isMuted) return null;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.09) {
+  const ac = getAudioContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, now);
+  if (freqEnd !== freqStart) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playShootSound() {
+  playTone(540, 180, 0.09, "triangle", 0.08);
+}
+
+function playMatchSound() {
+  playTone(520, 880, 0.12, "sine", 0.1);
+}
+
+function playMismatchSound() {
+  playTone(170, 110, 0.1, "square", 0.045);
+}
+
+function playMissSound() {
+  playTone(220, 110, 0.22, "sawtooth", 0.05);
+}
+
+function startMusic() {
+  if (musicIntervalId || isMuted) return;
+  musicIntervalId = setInterval(() => {
+    if (!gameState.isRunning || isMuted) return;
+    const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+    playTone(freq, freq, 0.18, "sine", 0.025);
+    musicStep += 1;
+  }, 420);
+}
+
+function stopMusic() {
+  if (musicIntervalId) {
+    clearInterval(musicIntervalId);
+    musicIntervalId = null;
+  }
+}
 
 // Phase 5 & 7: Keyboard input state for movement and shooting
 const input = {
@@ -352,6 +425,19 @@ function drawCannon() {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
+  // Phase 20: Brief glowing muzzle flash on fire
+  if (cannon.muzzleFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = cannon.muzzleFlash;
+    ctx.fillStyle = "#f8fafc";
+    ctx.shadowColor = currentColor;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(recoilOffset + barrelLength + 6, 0, 10 * cannon.muzzleFlash + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   ctx.restore();
 
   // Side stabilizer base plates
@@ -555,6 +641,8 @@ function fireProjectile() {
 
   cannon.fireTimer = cannon.fireCooldown;
   cannon.recoil = 8;
+  cannon.muzzleFlash = 1;
+  playShootSound();
 }
 
 /**
@@ -741,6 +829,9 @@ function update(dt) {
   }
   if (cannon.recoil > 0) {
     cannon.recoil = Math.max(0, cannon.recoil - 42 * dt);
+  }
+  if (cannon.muzzleFlash > 0) {
+    cannon.muzzleFlash = Math.max(0, cannon.muzzleFlash - 6.5 * dt);
   }
 
   if (input.fire) {
@@ -997,6 +1088,7 @@ function handleCollisions() {
           projectiles.splice(i, 1);
 
           addScore(POINTS_PER_MATCH);
+          playMatchSound();
 
           spawnParticles(t.x, t.y, t.color, 14, 170);
           spawnFloatingText(t.x, t.y - 6, `+${POINTS_PER_MATCH}`, t.color);
@@ -1004,6 +1096,7 @@ function handleCollisions() {
           // Incorrect color: remove projectile only, keep target, no score increase
           projectiles.splice(i, 1);
           t.vx = -t.vx; // Slight nudge feedback on wrong hit
+          playMismatchSound();
 
           spawnParticles(p.x, p.y, "#94a3b8", 6, 90);
           spawnFloatingText(p.x, p.y - 8, "WRONG COLOR", "#fca5a5");
@@ -1181,6 +1274,7 @@ function updateTimerHUD() {
  */
 function handleMissedTarget(x, y) {
   gameState.misses += 1;
+  playMissSound();
   spawnFloatingText(x, y, "MISSED!", "#f43f5e");
   spawnParticles(x, y, "#f43f5e", 8, 95);
   updateHUD();
@@ -1227,7 +1321,10 @@ function setActiveScreen(screen) {
 
   gameState.isRunning = screen === null;
 
-  if (!gameState.isRunning) {
+  if (gameState.isRunning) {
+    startMusic();
+  } else {
+    stopMusic();
     input.left = false;
     input.right = false;
     input.fire = false;
@@ -1317,6 +1414,17 @@ function init() {
   gameOverMenuBtn?.addEventListener("click", () => {
     resetGame();
     setActiveScreen("menu");
+  });
+
+  muteBtn?.addEventListener("click", () => {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? "SFX: OFF" : "SFX: ON";
+    muteBtn.classList.toggle("muted", isMuted);
+    if (isMuted) {
+      stopMusic();
+    } else if (gameState.isRunning) {
+      startMusic();
+    }
   });
 
   startBtn?.addEventListener("click", () => {
