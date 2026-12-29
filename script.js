@@ -21,6 +21,10 @@ const mainMenuEl = document.getElementById("mainMenu");
 const instructionsModalEl = document.getElementById("instructionsModal");
 const exitScreenEl = document.getElementById("exitScreen");
 const gameOverScreenEl = document.getElementById("gameOverScreen");
+const levelCompleteScreenEl = document.getElementById("levelCompleteScreen");
+const levelCompleteTitleEl = document.getElementById("levelCompleteTitle");
+const lcScoreEl = document.getElementById("lcScore");
+const lcBestScoreEl = document.getElementById("lcBestScore");
 const finalScoreEl = document.getElementById("finalScore");
 const finalBestScoreEl = document.getElementById("finalBestScore");
 const finalLevelEl = document.getElementById("finalLevel");
@@ -29,6 +33,8 @@ const menuInstructionsBtn = document.getElementById("menuInstructionsBtn");
 const menuExitBtn = document.getElementById("menuExitBtn");
 const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const returnMenuBtn = document.getElementById("returnMenuBtn");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const lcMenuBtn = document.getElementById("lcMenuBtn");
 const retryBtn = document.getElementById("retryBtn");
 const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
 
@@ -41,10 +47,33 @@ const GAME_CONFIG = {
   starCount: 55,
 };
 
-// Initial game state (bestScore persisted across sessions)
+// Initial game state (bestScore & progress persisted across sessions)
 const BEST_SCORE_KEY = "colorCannonBestScore";
+const PROGRESS_KEY = "colorCannonProgress";
 const POINTS_PER_MATCH = 10;
 const POINTS_PER_LEVEL = 100;
+
+function saveProgress() {
+  try {
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        highestLevel: Math.max(gameState.level, loadProgress().highestLevel || 1),
+        lastScore: gameState.score,
+      })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
 
 const gameState = {
   score: 0,
@@ -765,10 +794,22 @@ function addScore(points) {
     }
   }
 
+  // Trigger Level 1 completion overlay when target score is reached
+  if (gameState.level === 1 && gameState.score >= POINTS_PER_LEVEL) {
+    saveProgress();
+    if (levelCompleteTitleEl) levelCompleteTitleEl.textContent = "LEVEL 1 COMPLETE!";
+    if (lcScoreEl) lcScoreEl.textContent = gameState.score;
+    if (lcBestScoreEl) lcBestScoreEl.textContent = gameState.bestScore;
+    updateHUD();
+    setActiveScreen("levelcomplete");
+    return;
+  }
+
   // Advance level every POINTS_PER_LEVEL while keeping the running score
   const newLevel = Math.floor(gameState.score / POINTS_PER_LEVEL) + 1;
   if (newLevel > gameState.level) {
     gameState.level = newLevel;
+    saveProgress();
     spawnFloatingText(
       GAME_CONFIG.width / 2,
       GAME_CONFIG.height / 2 - 40,
@@ -1007,6 +1048,7 @@ function setActiveScreen(screen) {
   instructionsModalEl?.classList.toggle("hidden", screen !== "instructions");
   exitScreenEl?.classList.toggle("hidden", screen !== "exit");
   gameOverScreenEl?.classList.toggle("hidden", screen !== "gameover");
+  levelCompleteScreenEl?.classList.toggle("hidden", screen !== "levelcomplete");
 
   gameState.isRunning = screen === null;
 
@@ -1029,6 +1071,8 @@ function setActiveScreen(screen) {
       statusTextEl.textContent = "Game exited — return to menu anytime";
     } else if (screen === "gameover") {
       statusTextEl.textContent = `Game Over — ${gameState.misses}/${gameState.maxMisses} misses reached`;
+    } else if (screen === "levelcomplete") {
+      statusTextEl.textContent = "Level 1 Complete! Click NEXT LEVEL to continue";
     } else {
       statusTextEl.textContent = "Move: Arrow / A-D • Shoot: Spacebar • Color: 1-5 / Q-E";
     }
@@ -1076,6 +1120,19 @@ function init() {
   closeInstructionsBtn?.addEventListener("click", () => setActiveScreen("menu"));
   menuExitBtn?.addEventListener("click", () => setActiveScreen("exit"));
   returnMenuBtn?.addEventListener("click", () => setActiveScreen("menu"));
+  nextLevelBtn?.addEventListener("click", () => {
+    gameState.level = Math.max(2, gameState.level + 1);
+    saveProgress();
+    targets.length = 0;
+    projectiles.length = 0;
+    targetSpawnTimer = 1.0;
+    updateHUD();
+    setActiveScreen(null);
+  });
+  lcMenuBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen("menu");
+  });
   retryBtn?.addEventListener("click", () => {
     resetGame();
     setActiveScreen(null);

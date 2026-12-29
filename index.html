@@ -102,6 +102,25 @@
           </div>
         </section>
 
+        <!-- Phase 15: Level Complete Screen -->
+        <section id="levelCompleteScreen" class="menu-overlay hidden" aria-label="Level Complete">
+          <div class="menu-card modal-card">
+            <p class="menu-eyebrow">STAGE CLEARED</p>
+            <h2 id="levelCompleteTitle" class="modal-title">LEVEL 1 COMPLETE!</h2>
+            <p id="levelCompleteMessage" class="menu-description">
+              Awesome shooting! You reached the target score and unlocked the next stage.
+            </p>
+            <p class="menu-description">
+              Score: <strong id="lcScore">0</strong> &nbsp;•&nbsp;
+              Best: <strong id="lcBestScore">0</strong>
+            </p>
+            <div class="menu-actions">
+              <button id="nextLevelBtn" class="menu-btn primary" type="button">NEXT LEVEL</button>
+              <button id="lcMenuBtn" class="menu-btn secondary" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
         <!-- Phase 13: Game Over Screen -->
         <section id="gameOverScreen" class="menu-overlay hidden" aria-label="Game Over">
           <div class="menu-card modal-card">
