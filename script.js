@@ -13,6 +13,7 @@ const missesEl = document.getElementById("misses");
 const timerEl = document.getElementById("timer");
 const livesEl = document.getElementById("lives");
 const selectedColorNameEl = document.getElementById("selectedColorName");
+const selectedColorDotEl = document.getElementById("selectedColorDot");
 const colorPaletteEl = document.getElementById("colorPalette");
 const statusTextEl = document.getElementById("statusText");
 const startBtn = document.getElementById("startBtn");
@@ -1068,6 +1069,11 @@ function updateColorHUD() {
   if (selectedColorNameEl) {
     selectedColorNameEl.textContent = chosen.name;
     selectedColorNameEl.style.color = chosen.hex;
+  }
+
+  if (selectedColorDotEl) {
+    selectedColorDotEl.style.backgroundColor = chosen.hex;
+    selectedColorDotEl.style.boxShadow = `0 0 8px ${chosen.hex}`;
   }
 
   if (colorPaletteEl) {
