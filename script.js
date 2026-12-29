@@ -194,6 +194,101 @@ const SPAWN_LANES = Array.from({ length: TARGET_CONFIG.laneCount }, (_, i) => {
 const particles = [];
 const floatingTexts = [];
 
+// Phase 17: Shifting stage barriers (active in Level 2+ to keep Level 1 beginner-friendly)
+let stageShiftTime = 0;
+const obstacles = [
+  {
+    x: 160,
+    y: 255,
+    baseY: 255,
+    width: 110,
+    height: 16,
+    vx: 72,
+    shiftAmp: 22,
+    shiftSpeed: 0.9,
+    phase: 0,
+  },
+  {
+    x: 530,
+    y: 345,
+    baseY: 345,
+    width: 110,
+    height: 16,
+    vx: -64,
+    shiftAmp: 22,
+    shiftSpeed: 0.9,
+    phase: Math.PI,
+  },
+];
+
+/**
+ * Accurate circle-vs-axis-aligned-rectangle collision check.
+ */
+function circleHitsRect(cx, cy, radius, rect) {
+  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+/**
+ * Updates shifting stage obstacles (only active in Level 2+).
+ */
+function updateObstacles(dt) {
+  if (gameState.level < 2) return;
+
+  stageShiftTime += dt;
+  const minX = 28;
+  const maxX = GAME_CONFIG.width - 28;
+
+  for (const obs of obstacles) {
+    obs.x += obs.vx * dt;
+    if (obs.x < minX) {
+      obs.x = minX;
+      obs.vx = Math.abs(obs.vx);
+    } else if (obs.x + obs.width > maxX) {
+      obs.x = maxX - obs.width;
+      obs.vx = -Math.abs(obs.vx);
+    }
+
+    // Periodic vertical shift kept within a safe mid-stage band
+    obs.y = obs.baseY + Math.sin(stageShiftTime * obs.shiftSpeed + obs.phase) * obs.shiftAmp;
+  }
+}
+
+/**
+ * Draws glowing arcade stage barriers when active (Level 2+).
+ */
+function drawObstacles() {
+  if (gameState.level < 2) return;
+
+  for (const obs of obstacles) {
+    ctx.save();
+    const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x, obs.y + obs.height);
+    grad.addColorStop(0, "#334155");
+    grad.addColorStop(0.5, "#1e293b");
+    grad.addColorStop(1, "#0f172a");
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "rgba(56, 189, 248, 0.55)";
+    ctx.shadowBlur = 10;
+
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner accent strip for visibility
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.fillRect(obs.x + 12, obs.y + obs.height / 2 - 2, obs.width - 24, 4);
+    ctx.restore();
+  }
+}
+
 let lastFrameTime = 0;
 let animationFrameId = null;
 
@@ -659,6 +754,9 @@ function update(dt) {
     targetSpawnTimer = cfg.spawnInterval;
   }
 
+  // Phase 17: Shift stage geometry periodically in Level 2+
+  updateObstacles(dt);
+
   // Move targets and keep them inside canvas boundaries
   const floorY = GAME_CONFIG.height - GAME_CONFIG.floorHeight;
   for (let i = targets.length - 1; i >= 0; i -= 1) {
@@ -689,7 +787,7 @@ function update(dt) {
   // Keep moving targets cleanly separated
   resolveTargetOverlaps();
 
-  // Move projectiles upward and remove off-screen ones
+  // Move projectiles upward and remove off-screen or obstacle-blocked ones
   for (let i = projectiles.length - 1; i >= 0; i -= 1) {
     const p = projectiles[i];
     p.x += p.vx * dt;
@@ -701,6 +799,16 @@ function update(dt) {
       p.x - p.radius > GAME_CONFIG.width
     ) {
       projectiles.splice(i, 1);
+      continue;
+    }
+
+    // Phase 17: Check projectile collision against shifting barriers
+    if (gameState.level >= 2) {
+      const hitBarrier = obstacles.some((obs) => circleHitsRect(p.x, p.y, p.radius, obs));
+      if (hitBarrier) {
+        spawnParticles(p.x, p.y, "#38bdf8", 7, 110);
+        projectiles.splice(i, 1);
+      }
     }
   }
 
@@ -992,6 +1100,7 @@ function handleKeyChange(event, isPressed) {
  */
 function render() {
   drawBackground();
+  drawObstacles();
   drawTargets();
   drawProjectiles();
   drawFeedback();
