@@ -27,6 +27,10 @@
           <span class="stat-label">LVL</span>
           <strong id="level" class="stat-value">1</strong>
         </div>
+        <div class="stat-pill miss-pill">
+          <span class="stat-label">MISS</span>
+          <strong id="misses" class="stat-value miss-value">0/5</strong>
+        </div>
         <div class="stat-pill lives-pill">
           <span class="stat-label">LIVES</span>
           <div id="lives" class="lives-dots" aria-label="Lives remaining">
@@ -95,6 +99,23 @@
               Ready for another round of Color Cannon?
             </p>
             <button id="returnMenuBtn" class="menu-btn primary" type="button">RETURN TO MENU</button>
+          </div>
+        </section>
+
+        <!-- Phase 13: Game Over Screen -->
+        <section id="gameOverScreen" class="menu-overlay hidden" aria-label="Game Over">
+          <div class="menu-card modal-card">
+            <p class="menu-eyebrow danger-text">MISS LIMIT REACHED</p>
+            <h2 class="modal-title">GAME OVER</h2>
+            <p class="menu-description">
+              Final Score: <strong id="finalScore">0</strong> &nbsp;•&nbsp;
+              Best: <strong id="finalBestScore">0</strong> &nbsp;•&nbsp;
+              Level: <strong id="finalLevel">1</strong>
+            </p>
+            <div class="menu-actions">
+              <button id="retryBtn" class="menu-btn primary" type="button">PLAY AGAIN</button>
+              <button id="gameOverMenuBtn" class="menu-btn secondary" type="button">MAIN MENU</button>
+            </div>
           </div>
         </section>
       </div>

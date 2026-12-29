@@ -134,6 +134,14 @@ body {
   transition: transform 0.14s ease, color 0.14s ease;
 }
 
+.stat-value.miss-value {
+  color: #fca5a5;
+}
+
+.menu-eyebrow.danger-text {
+  color: #f43f5e;
+}
+
 .lives-dots {
   display: flex;
   align-items: center;

@@ -9,21 +9,28 @@ const ctx = canvas.getContext("2d");
 const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("bestScore");
 const levelEl = document.getElementById("level");
+const missesEl = document.getElementById("misses");
 const livesEl = document.getElementById("lives");
 const selectedColorNameEl = document.getElementById("selectedColorName");
 const colorPaletteEl = document.getElementById("colorPalette");
 const statusTextEl = document.getElementById("statusText");
 const startBtn = document.getElementById("startBtn");
 
-// Phase 3: Menu & modal elements
+// Phase 3 & 13: Menu & modal elements
 const mainMenuEl = document.getElementById("mainMenu");
 const instructionsModalEl = document.getElementById("instructionsModal");
 const exitScreenEl = document.getElementById("exitScreen");
+const gameOverScreenEl = document.getElementById("gameOverScreen");
+const finalScoreEl = document.getElementById("finalScore");
+const finalBestScoreEl = document.getElementById("finalBestScore");
+const finalLevelEl = document.getElementById("finalLevel");
 const menuPlayBtn = document.getElementById("menuPlayBtn");
 const menuInstructionsBtn = document.getElementById("menuInstructionsBtn");
 const menuExitBtn = document.getElementById("menuExitBtn");
 const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const returnMenuBtn = document.getElementById("returnMenuBtn");
+const retryBtn = document.getElementById("retryBtn");
+const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
 
 // Logical game resolution (4:3 arcade canvas)
 const GAME_CONFIG = {
@@ -43,6 +50,8 @@ const gameState = {
   score: 0,
   bestScore: Number(localStorage.getItem(BEST_SCORE_KEY)) || 0,
   level: 1,
+  misses: 0,
+  maxMisses: 5,
   lives: 3,
   maxLives: 3,
   isRunning: false,
@@ -594,9 +603,12 @@ function update(dt) {
       t.vx = -Math.abs(t.vx);
     }
 
-    // Remove targets that reach the launch deck
+    // Track targets that escape and reach the launch deck
     if (t.y + t.radius >= floorY) {
+      const missX = t.x;
       targets.splice(i, 1);
+      handleMissedTarget(missX, floorY - 14);
+      if (!gameState.isRunning) return;
     }
   }
 
@@ -901,6 +913,47 @@ function render() {
 }
 
 /**
+ * Phase 13: Handles a target escaping past the bottom deck.
+ * Increments miss counter, updates HUD, and triggers Game Over at maxMisses.
+ */
+function handleMissedTarget(x, y) {
+  gameState.misses += 1;
+  spawnFloatingText(x, y, "MISSED!", "#f43f5e");
+  spawnParticles(x, y, "#f43f5e", 8, 95);
+  updateHUD();
+
+  if (gameState.misses >= gameState.maxMisses) {
+    if (finalScoreEl) finalScoreEl.textContent = gameState.score;
+    if (finalBestScoreEl) finalBestScoreEl.textContent = gameState.bestScore;
+    if (finalLevelEl) finalLevelEl.textContent = gameState.level;
+    setActiveScreen("gameover");
+  }
+}
+
+/**
+ * Resets active round state for a fresh game while preserving bestScore.
+ */
+function resetGame() {
+  gameState.score = 0;
+  gameState.level = 1;
+  gameState.misses = 0;
+  gameState.lives = gameState.maxLives;
+
+  targets.length = 0;
+  projectiles.length = 0;
+  particles.length = 0;
+  floatingTexts.length = 0;
+  targetSpawnTimer = 0.6;
+
+  cannon.x = GAME_CONFIG.width / 2;
+  cannon.fireTimer = 0;
+  cannon.recoil = 0;
+  clampCannonToBounds();
+
+  updateHUD();
+}
+
+/**
  * Shows one menu screen overlay and hides the others.
  * Pass null to hide all overlays (active gameplay).
  */
@@ -908,6 +961,7 @@ function setActiveScreen(screen) {
   mainMenuEl?.classList.toggle("hidden", screen !== "menu");
   instructionsModalEl?.classList.toggle("hidden", screen !== "instructions");
   exitScreenEl?.classList.toggle("hidden", screen !== "exit");
+  gameOverScreenEl?.classList.toggle("hidden", screen !== "gameover");
 
   gameState.isRunning = screen === null;
 
@@ -928,6 +982,8 @@ function setActiveScreen(screen) {
       statusTextEl.textContent = "Review controls and press BACK when ready";
     } else if (screen === "exit") {
       statusTextEl.textContent = "Game exited — return to menu anytime";
+    } else if (screen === "gameover") {
+      statusTextEl.textContent = `Game Over — ${gameState.misses}/${gameState.maxMisses} misses reached`;
     } else {
       statusTextEl.textContent = "Move: Arrow / A-D • Shoot: Spacebar • Color: 1-5 / Q-E";
     }
@@ -943,6 +999,7 @@ function updateHUD() {
   if (scoreEl) scoreEl.textContent = gameState.score;
   if (bestScoreEl) bestScoreEl.textContent = gameState.bestScore;
   if (levelEl) levelEl.textContent = gameState.level;
+  if (missesEl) missesEl.textContent = `${gameState.misses}/${gameState.maxMisses}`;
 
   if (livesEl) {
     const dots = livesEl.querySelectorAll(".life-dot");
@@ -966,14 +1023,30 @@ function init() {
     render();
   });
 
-  menuPlayBtn?.addEventListener("click", () => setActiveScreen(null));
+  menuPlayBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen(null);
+  });
   menuInstructionsBtn?.addEventListener("click", () => setActiveScreen("instructions"));
   closeInstructionsBtn?.addEventListener("click", () => setActiveScreen("menu"));
   menuExitBtn?.addEventListener("click", () => setActiveScreen("exit"));
   returnMenuBtn?.addEventListener("click", () => setActiveScreen("menu"));
+  retryBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen(null);
+  });
+  gameOverMenuBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen("menu");
+  });
 
   startBtn?.addEventListener("click", () => {
-    setActiveScreen(gameState.isRunning ? "menu" : null);
+    if (gameState.isRunning) {
+      setActiveScreen("menu");
+    } else {
+      resetGame();
+      setActiveScreen(null);
+    }
   });
 
   window.addEventListener("keydown", (event) => handleKeyChange(event, true));
