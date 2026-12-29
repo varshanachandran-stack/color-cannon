@@ -42,6 +42,120 @@ const gameState = {
   isRunning: false,
 };
 
+// Arcade orb color palette
+const ORB_COLORS = ["#f43f5e", "#fbbf24", "#4ade80", "#38bdf8", "#a855f7"];
+
+// Phase 4: Cannon object fixed at bottom-center within game boundaries
+const cannon = {
+  x: GAME_CONFIG.width / 2,
+  y: GAME_CONFIG.height - GAME_CONFIG.floorHeight,
+  baseRadius: 34,
+  barrelLength: 58,
+  barrelWidth: 22,
+  angle: -Math.PI / 2, // Straight up
+  minAngle: -Math.PI + 0.22,
+  maxAngle: -0.22,
+  currentColor: ORB_COLORS[3], // Cyan default
+};
+
+/**
+ * Keeps the cannon position and barrel angle strictly within game boundaries.
+ */
+function clampCannonToBounds() {
+  const minX = cannon.baseRadius + 16;
+  const maxX = GAME_CONFIG.width - cannon.baseRadius - 16;
+  cannon.x = Math.max(minX, Math.min(maxX, cannon.x));
+  cannon.y = GAME_CONFIG.height - GAME_CONFIG.floorHeight;
+  cannon.angle = Math.max(cannon.minAngle, Math.min(cannon.maxAngle, cannon.angle));
+}
+
+/**
+ * Draws the cannon body, stabilizers, rotating barrel, and loaded color orb.
+ */
+function drawCannon() {
+  clampCannonToBounds();
+
+  const { x, y, baseRadius, barrelLength, barrelWidth, angle, currentColor } = cannon;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Rotating barrel (drawn behind turret dome)
+  ctx.save();
+  ctx.rotate(angle);
+
+  // Barrel outer body
+  const barrelGrad = ctx.createLinearGradient(0, -barrelWidth / 2, 0, barrelWidth / 2);
+  barrelGrad.addColorStop(0, "#334155");
+  barrelGrad.addColorStop(0.5, "#64748b");
+  barrelGrad.addColorStop(1, "#1e293b");
+  ctx.fillStyle = barrelGrad;
+  ctx.beginPath();
+  ctx.roundRect(0, -barrelWidth / 2, barrelLength, barrelWidth, 6);
+  ctx.fill();
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Energy band showing current loaded color
+  ctx.fillStyle = currentColor;
+  ctx.shadowColor = currentColor;
+  ctx.shadowBlur = 10;
+  ctx.fillRect(barrelLength - 22, -barrelWidth / 2 + 4, 8, barrelWidth - 8);
+  ctx.shadowBlur = 0;
+
+  // Muzzle rim
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(barrelLength - 6, -barrelWidth / 2 - 2, 9, barrelWidth + 4, 4);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Side stabilizer base plates
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-baseRadius - 10, -4, (baseRadius + 10) * 2, 16, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Main semicircular cannon body/turret
+  const bodyGrad = ctx.createRadialGradient(-8, -12, 4, 0, 0, baseRadius);
+  bodyGrad.addColorStop(0, "#475569");
+  bodyGrad.addColorStop(0.65, "#1e293b");
+  bodyGrad.addColorStop(1, "#0f172a");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, baseRadius, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Center core showing active orb color
+  ctx.fillStyle = currentColor;
+  ctx.shadowColor = currentColor;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, -11, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Glossy highlight on loaded orb core
+  ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+  ctx.beginPath();
+  ctx.arc(-3, -14, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 // Pre-generated ambient stars for the arcade backdrop
 const stars = Array.from({ length: GAME_CONFIG.starCount }, (_, i) => {
   const seed = (i * 9301 + 49297) % 233280;
@@ -186,6 +300,7 @@ function drawTitleOverlay() {
  */
 function render() {
   drawBackground();
+  drawCannon();
 }
 
 /**
