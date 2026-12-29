@@ -86,17 +86,26 @@ const PROJECTILE_CONFIG = {
   speed: 620,
 };
 
-// Phase 8: Incoming colored targets
+// Phase 8 & 9: Incoming colored targets
 const targets = [];
 const TARGET_CONFIG = {
   radius: 18,
-  minSpeed: 65,
-  maxSpeed: 155,
-  maxDrift: 45,
-  spawnInterval: 1.25, // Seconds between target spawns
-  margin: 12,
+  minSpeed: 70,
+  maxSpeed: 150,
+  maxDrift: 40,
+  spawnInterval: 1.15, // Seconds between target spawns
+  margin: 24,
+  minSpacing: 16, // Minimum gap between targets to avoid overlap
+  laneCount: 7, // Multiple evenly spaced spawn positions across the arena
 };
 let targetSpawnTimer = 0;
+
+// Precomputed horizontal spawn lane X positions
+const SPAWN_LANES = Array.from({ length: TARGET_CONFIG.laneCount }, (_, i) => {
+  const usableWidth = GAME_CONFIG.width - (TARGET_CONFIG.radius + TARGET_CONFIG.margin) * 2;
+  const startX = TARGET_CONFIG.radius + TARGET_CONFIG.margin;
+  return startX + (usableWidth * i) / (TARGET_CONFIG.laneCount - 1);
+});
 
 let lastFrameTime = 0;
 let animationFrameId = null;
@@ -403,15 +412,32 @@ function drawProjectiles() {
 }
 
 /**
- * Spawns a new incoming colored target at a random horizontal position
- * with a randomized downward speed and subtle horizontal drift.
+ * Spawns a new incoming colored target in an unoccupied spawn lane
+ * with a randomized downward speed and smooth horizontal drift.
  */
 function spawnTarget() {
   const radius = TARGET_CONFIG.radius;
-  const minX = radius + TARGET_CONFIG.margin;
-  const maxX = GAME_CONFIG.width - radius - TARGET_CONFIG.margin;
-  const x = minX + Math.random() * (maxX - minX);
   const y = radius + 6;
+  const minDist = radius * 2 + TARGET_CONFIG.minSpacing;
+
+  // Shuffle lanes so targets use multiple positions across the screen
+  const candidateLanes = [...SPAWN_LANES].sort(() => Math.random() - 0.5);
+
+  let chosenX = null;
+  for (const laneX of candidateLanes) {
+    const blocked = targets.some((t) => {
+      const dx = t.x - laneX;
+      const dy = t.y - y;
+      return Math.hypot(dx, dy) < minDist;
+    });
+    if (!blocked) {
+      chosenX = laneX;
+      break;
+    }
+  }
+
+  // Skip spawning this cycle if all lanes are temporarily occupied near the top
+  if (chosenX === null) return;
 
   const colorObj = SHOOT_COLORS[Math.floor(Math.random() * SHOOT_COLORS.length)];
   const vy =
@@ -420,7 +446,7 @@ function spawnTarget() {
   const vx = (Math.random() * 2 - 1) * TARGET_CONFIG.maxDrift;
 
   targets.push({
-    x,
+    x: chosenX,
     y,
     vx,
     vy,
@@ -428,6 +454,40 @@ function spawnTarget() {
     color: colorObj.hex,
     colorName: colorObj.name,
   });
+}
+
+/**
+ * Gently separates any two targets that get too close so they don't overlap.
+ */
+function resolveTargetOverlaps() {
+  for (let i = 0; i < targets.length; i += 1) {
+    for (let j = i + 1; j < targets.length; j += 1) {
+      const a = targets[i];
+      const b = targets[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius + 6;
+
+      if (dist > 0 && dist < minDist) {
+        const overlap = (minDist - dist) / 2;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        a.x -= nx * overlap;
+        a.y -= ny * overlap * 0.35;
+        b.x += nx * overlap;
+        b.y += ny * overlap * 0.35;
+
+        // Exchange horizontal drift direction slightly on bump
+        if (Math.abs(nx) > 0.2) {
+          const tempVx = a.vx;
+          a.vx = b.vx;
+          b.vx = tempVx;
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -531,6 +591,9 @@ function update(dt) {
       targets.splice(i, 1);
     }
   }
+
+  // Keep moving targets cleanly separated
+  resolveTargetOverlaps();
 
   // Move projectiles upward and remove off-screen ones
   for (let i = projectiles.length - 1; i >= 0; i -= 1) {
