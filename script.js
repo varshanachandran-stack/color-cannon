@@ -609,6 +609,32 @@ function update(dt) {
       projectiles.splice(i, 1);
     }
   }
+
+  // Phase 10: Detect projectile-target collisions
+  handleCollisions();
+}
+
+/**
+ * Checks accurate circle-circle intersections between projectiles and targets.
+ * Removes both the projectile and the target upon collision.
+ */
+function handleCollisions() {
+  for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+    const p = projectiles[i];
+
+    for (let j = targets.length - 1; j >= 0; j -= 1) {
+      const t = targets[j];
+      const dx = p.x - t.x;
+      const dy = p.y - t.y;
+      const distance = Math.hypot(dx, dy);
+
+      if (distance <= p.radius + t.radius) {
+        targets.splice(j, 1);
+        projectiles.splice(i, 1);
+        break;
+      }
+    }
+  }
 }
 
 /**
