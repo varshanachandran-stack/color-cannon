@@ -67,12 +67,23 @@ const cannon = {
   speed: 380, // Pixels per second for smooth movement
   colorIndex: 3, // Cyan default
   currentColor: SHOOT_COLORS[3].hex,
+  fireCooldown: 0.25, // Seconds between shots
+  fireTimer: 0,
+  recoil: 0,
 };
 
-// Phase 5: Keyboard input state for smooth movement
+// Phase 5 & 7: Keyboard input state for movement and shooting
 const input = {
   left: false,
   right: false,
+  fire: false,
+};
+
+// Phase 7: Active colored projectiles
+const projectiles = [];
+const PROJECTILE_CONFIG = {
+  radius: 10,
+  speed: 620,
 };
 
 let lastFrameTime = 0;
@@ -105,13 +116,14 @@ function drawCannon() {
   ctx.rotate(angle);
 
   // Barrel outer body
+  const recoilOffset = -cannon.recoil;
   const barrelGrad = ctx.createLinearGradient(0, -barrelWidth / 2, 0, barrelWidth / 2);
   barrelGrad.addColorStop(0, "#334155");
   barrelGrad.addColorStop(0.5, "#64748b");
   barrelGrad.addColorStop(1, "#1e293b");
   ctx.fillStyle = barrelGrad;
   ctx.beginPath();
-  ctx.roundRect(0, -barrelWidth / 2, barrelLength, barrelWidth, 6);
+  ctx.roundRect(recoilOffset, -barrelWidth / 2, barrelLength, barrelWidth, 6);
   ctx.fill();
   ctx.strokeStyle = "#94a3b8";
   ctx.lineWidth = 1.5;
@@ -121,13 +133,13 @@ function drawCannon() {
   ctx.fillStyle = currentColor;
   ctx.shadowColor = currentColor;
   ctx.shadowBlur = 10;
-  ctx.fillRect(barrelLength - 22, -barrelWidth / 2 + 4, 8, barrelWidth - 8);
+  ctx.fillRect(recoilOffset + barrelLength - 22, -barrelWidth / 2 + 4, 8, barrelWidth - 8);
   ctx.shadowBlur = 0;
 
   // Muzzle rim
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
-  ctx.roundRect(barrelLength - 6, -barrelWidth / 2 - 2, 9, barrelWidth + 4, 4);
+  ctx.roundRect(recoilOffset + barrelLength - 6, -barrelWidth / 2 - 2, 9, barrelWidth + 4, 4);
   ctx.fill();
   ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
   ctx.lineWidth = 1.5;
@@ -316,6 +328,69 @@ function drawTitleOverlay() {
 }
 
 /**
+ * Spawns a colored projectile from the cannon barrel tip if cooldown allows.
+ */
+function fireProjectile() {
+  if (!gameState.isRunning || cannon.fireTimer > 0) return;
+
+  const spawnDist = cannon.barrelLength + PROJECTILE_CONFIG.radius * 0.4;
+  const vx = Math.cos(cannon.angle) * PROJECTILE_CONFIG.speed;
+  const vy = Math.sin(cannon.angle) * PROJECTILE_CONFIG.speed;
+
+  projectiles.push({
+    x: cannon.x + Math.cos(cannon.angle) * spawnDist,
+    y: cannon.y + Math.sin(cannon.angle) * spawnDist,
+    vx,
+    vy,
+    radius: PROJECTILE_CONFIG.radius,
+    color: cannon.currentColor,
+  });
+
+  cannon.fireTimer = cannon.fireCooldown;
+  cannon.recoil = 8;
+}
+
+/**
+ * Draws all active colored projectiles with a glowing arcade aura.
+ */
+function drawProjectiles() {
+  for (const p of projectiles) {
+    ctx.save();
+
+    // Subtle upward motion tail
+    const tailGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + 24);
+    tailGrad.addColorStop(0, p.color);
+    tailGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.strokeStyle = tailGrad;
+    ctx.lineWidth = p.radius * 1.1;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x, p.y + 24);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Glowing orb body
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Glossy highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.beginPath();
+    ctx.arc(p.x - 3, p.y - 3, p.radius * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/**
  * Updates game logic each frame using delta time for smooth movement.
  */
 function update(dt) {
@@ -328,6 +403,33 @@ function update(dt) {
   if (direction !== 0) {
     cannon.x += direction * cannon.speed * dt;
     clampCannonToBounds();
+  }
+
+  // Update shooting cooldown and recoil recovery
+  if (cannon.fireTimer > 0) {
+    cannon.fireTimer = Math.max(0, cannon.fireTimer - dt);
+  }
+  if (cannon.recoil > 0) {
+    cannon.recoil = Math.max(0, cannon.recoil - 42 * dt);
+  }
+
+  if (input.fire) {
+    fireProjectile();
+  }
+
+  // Move projectiles upward and remove off-screen ones
+  for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+    const p = projectiles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    if (
+      p.y + p.radius < 0 ||
+      p.x + p.radius < 0 ||
+      p.x - p.radius > GAME_CONFIG.width
+    ) {
+      projectiles.splice(i, 1);
+    }
   }
 }
 
@@ -409,6 +511,10 @@ function handleKeyChange(event, isPressed) {
   } else if (key === "arrowright" || key === "d") {
     input.right = isPressed;
     if (key === "arrowright") event.preventDefault();
+  } else if (event.code === "Space" || key === " ") {
+    input.fire = isPressed;
+    event.preventDefault();
+    if (isPressed) fireProjectile();
   }
 
   if (!isPressed) return;
@@ -428,6 +534,7 @@ function handleKeyChange(event, isPressed) {
  */
 function render() {
   drawBackground();
+  drawProjectiles();
   drawCannon();
 }
 
@@ -445,6 +552,7 @@ function setActiveScreen(screen) {
   if (!gameState.isRunning) {
     input.left = false;
     input.right = false;
+    input.fire = false;
   }
 
   if (startBtn) {
@@ -459,7 +567,7 @@ function setActiveScreen(screen) {
     } else if (screen === "exit") {
       statusTextEl.textContent = "Game exited — return to menu anytime";
     } else {
-      statusTextEl.textContent = "Move: Arrow Keys / A-D • Color: 1-5 or Q / E";
+      statusTextEl.textContent = "Move: Arrow / A-D • Shoot: Spacebar • Color: 1-5 / Q-E";
     }
   }
 
@@ -511,6 +619,7 @@ function init() {
   window.addEventListener("blur", () => {
     input.left = false;
     input.right = false;
+    input.fire = false;
   });
 
   if (animationFrameId) cancelAnimationFrame(animationFrameId);
