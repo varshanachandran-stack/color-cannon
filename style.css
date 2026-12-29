@@ -341,7 +341,18 @@ body {
   border-color: rgba(244, 63, 94, 0.5);
 }
 
-/* Phase 3: Main Menu & Arcade Overlays */
+/* Phase 23: Smooth overlay & card transitions */
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .menu-overlay {
   position: absolute;
   inset: 0;
@@ -350,7 +361,7 @@ body {
   justify-content: center;
   padding: 20px;
   background: radial-gradient(circle at center, rgba(11, 19, 36, 0.72) 0%, rgba(5, 8, 20, 0.92) 100%);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(5px);
   z-index: 10;
   transition: opacity 0.2s ease;
 }
@@ -367,6 +378,7 @@ body {
   background: linear-gradient(160deg, rgba(15, 23, 42, 0.94) 0%, rgba(11, 17, 32, 0.96) 100%);
   border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 16px;
+  animation: cardEnter 0.22s ease-out both;
   box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.65),
     0 0 36px rgba(56, 189, 248, 0.16),
@@ -453,6 +465,13 @@ body {
 
 .menu-btn:hover {
   transform: translateY(-2px);
+}
+
+.menu-btn:focus-visible,
+.arcade-btn:focus-visible,
+.color-swatch:focus-visible {
+  outline: 2px solid #f8fafc;
+  outline-offset: 2px;
 }
 
 .menu-btn:active {
