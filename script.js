@@ -107,6 +107,10 @@ const SPAWN_LANES = Array.from({ length: TARGET_CONFIG.laneCount }, (_, i) => {
   return startX + (usableWidth * i) / (TARGET_CONFIG.laneCount - 1);
 });
 
+// Phase 11: Visual feedback particles & floating score/miss indicators
+const particles = [];
+const floatingTexts = [];
+
 let lastFrameTime = 0;
 let animationFrameId = null;
 
@@ -610,13 +614,105 @@ function update(dt) {
     }
   }
 
-  // Phase 10: Detect projectile-target collisions
+  // Phase 10 & 11: Detect projectile-target collisions & color matching
   handleCollisions();
+
+  // Phase 11: Update hit particles and floating feedback text
+  updateFeedback(dt);
+}
+
+/**
+ * Spawns a burst of particles for visual feedback on hit or mismatch.
+ */
+function spawnParticles(x, y, color, count, speedMax) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 40 + Math.random() * speedMax;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: 2 + Math.random() * 3.5,
+      color,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+    });
+  }
+}
+
+/**
+ * Spawns a floating feedback label (e.g. "+10" or "MISMATCH").
+ */
+function spawnFloatingText(x, y, text, color) {
+  floatingTexts.push({
+    x,
+    y,
+    text,
+    color,
+    life: 0.65,
+    maxLife: 0.65,
+  });
+}
+
+/**
+ * Updates particles and floating feedback labels.
+ */
+function updateFeedback(dt) {
+  for (let i = particles.length - 1; i >= 0; i -= 1) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i -= 1) {
+    const ft = floatingTexts[i];
+    ft.y -= 42 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+    }
+  }
+}
+
+/**
+ * Draws particles and floating feedback text.
+ */
+function drawFeedback() {
+  for (const pt of particles) {
+    const alpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = pt.color;
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const ft of floatingTexts) {
+    const alpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
 }
 
 /**
  * Checks accurate circle-circle intersections between projectiles and targets.
- * Removes both the projectile and the target upon collision.
+ * Destroys targets and awards points ONLY when colors match.
+ * Incorrect color shots bounce/dissolve without destroying the target or scoring.
  */
 function handleCollisions() {
   for (let i = projectiles.length - 1; i >= 0; i -= 1) {
@@ -629,8 +725,29 @@ function handleCollisions() {
       const distance = Math.hypot(dx, dy);
 
       if (distance <= p.radius + t.radius) {
-        targets.splice(j, 1);
-        projectiles.splice(i, 1);
+        const isMatch = p.color.toLowerCase() === t.color.toLowerCase();
+
+        if (isMatch) {
+          // Matching color: destroy target, remove projectile, award score
+          targets.splice(j, 1);
+          projectiles.splice(i, 1);
+
+          gameState.score += 10;
+          if (gameState.score > gameState.bestScore) {
+            gameState.bestScore = gameState.score;
+          }
+          updateHUD();
+
+          spawnParticles(t.x, t.y, t.color, 14, 170);
+          spawnFloatingText(t.x, t.y - 6, "+10", t.color);
+        } else {
+          // Incorrect color: remove projectile only, keep target, no score increase
+          projectiles.splice(i, 1);
+          t.vx = -t.vx; // Slight nudge feedback on wrong hit
+
+          spawnParticles(p.x, p.y, "#94a3b8", 6, 90);
+          spawnFloatingText(p.x, p.y - 8, "WRONG COLOR", "#fca5a5");
+        }
         break;
       }
     }
@@ -740,6 +857,7 @@ function render() {
   drawBackground();
   drawTargets();
   drawProjectiles();
+  drawFeedback();
   drawCannon();
 }
 
