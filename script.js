@@ -10,6 +10,7 @@ const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("bestScore");
 const levelEl = document.getElementById("level");
 const missesEl = document.getElementById("misses");
+const timerEl = document.getElementById("timer");
 const livesEl = document.getElementById("lives");
 const selectedColorNameEl = document.getElementById("selectedColorName");
 const colorPaletteEl = document.getElementById("colorPalette");
@@ -81,6 +82,8 @@ const gameState = {
   level: 1,
   misses: 0,
   maxMisses: 5,
+  timeRemaining: null, // Phase 18: Set to a fixed limit in Level 2+
+  timeLimit: 60,
   lives: 3,
   maxLives: 3,
   isRunning: false,
@@ -757,6 +760,17 @@ function update(dt) {
   // Phase 17: Shift stage geometry periodically in Level 2+
   updateObstacles(dt);
 
+  // Phase 18: Continuous countdown timer for Level 2+
+  if (gameState.level >= 2 && gameState.timeRemaining !== null) {
+    gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+    updateTimerHUD();
+
+    if (gameState.timeRemaining <= 0) {
+      triggerGameOver("TIME'S UP!");
+      return;
+    }
+  }
+
   // Move targets and keep them inside canvas boundaries
   const floorY = GAME_CONFIG.height - GAME_CONFIG.floorHeight;
   for (let i = targets.length - 1; i >= 0; i -= 1) {
@@ -1129,6 +1143,33 @@ function render() {
 }
 
 /**
+ * Shared Game Over trigger used by both miss limit and countdown timer expiry.
+ */
+function triggerGameOver(reasonText) {
+  const eyebrow = gameOverScreenEl?.querySelector(".menu-eyebrow");
+  if (eyebrow) eyebrow.textContent = reasonText;
+  if (finalScoreEl) finalScoreEl.textContent = gameState.score;
+  if (finalBestScoreEl) finalBestScoreEl.textContent = gameState.bestScore;
+  if (finalLevelEl) finalLevelEl.textContent = gameState.level;
+  setActiveScreen("gameover");
+}
+
+/**
+ * Phase 18: Updates the countdown timer readout on the HUD.
+ */
+function updateTimerHUD() {
+  if (!timerEl) return;
+  if (gameState.timeRemaining === null) {
+    timerEl.textContent = "--";
+    timerEl.classList.remove("urgent");
+    return;
+  }
+  const seconds = Math.ceil(gameState.timeRemaining);
+  timerEl.textContent = `${seconds}s`;
+  timerEl.classList.toggle("urgent", seconds <= 10);
+}
+
+/**
  * Phase 13: Handles a target escaping past the bottom deck.
  * Increments miss counter, updates HUD, and triggers Game Over at maxMisses.
  */
@@ -1139,10 +1180,7 @@ function handleMissedTarget(x, y) {
   updateHUD();
 
   if (gameState.misses >= gameState.maxMisses) {
-    if (finalScoreEl) finalScoreEl.textContent = gameState.score;
-    if (finalBestScoreEl) finalBestScoreEl.textContent = gameState.bestScore;
-    if (finalLevelEl) finalLevelEl.textContent = gameState.level;
-    setActiveScreen("gameover");
+    triggerGameOver("MISS LIMIT REACHED");
   }
 }
 
@@ -1153,6 +1191,7 @@ function resetGame() {
   gameState.score = 0;
   gameState.level = 1;
   gameState.misses = 0;
+  gameState.timeRemaining = null;
   gameState.lives = gameState.maxLives;
 
   targets.length = 0;
@@ -1219,6 +1258,7 @@ function updateHUD() {
   if (bestScoreEl) bestScoreEl.textContent = gameState.bestScore;
   if (levelEl) levelEl.textContent = gameState.level;
   if (missesEl) missesEl.textContent = `${gameState.misses}/${gameState.maxMisses}`;
+  updateTimerHUD();
 
   if (livesEl) {
     const dots = livesEl.querySelectorAll(".life-dot");
@@ -1252,6 +1292,7 @@ function init() {
   returnMenuBtn?.addEventListener("click", () => setActiveScreen("menu"));
   nextLevelBtn?.addEventListener("click", () => {
     gameState.level = Math.max(2, gameState.level + 1);
+    gameState.timeRemaining = gameState.timeLimit; // Start fixed 60s countdown for Level 2+
     saveProgress();
     targets.length = 0;
     projectiles.length = 0;

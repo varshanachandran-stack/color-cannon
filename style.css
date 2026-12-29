@@ -138,6 +138,15 @@ body {
   color: #fca5a5;
 }
 
+.stat-value.timer-value {
+  color: var(--accent-cyan);
+}
+
+.stat-value.timer-value.urgent {
+  color: #f43f5e;
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.7);
+}
+
 .menu-eyebrow.danger-text {
   color: #f43f5e;
 }
