@@ -34,10 +34,14 @@ const GAME_CONFIG = {
   starCount: 55,
 };
 
-// Initial game state
+// Initial game state (bestScore persisted across sessions)
+const BEST_SCORE_KEY = "colorCannonBestScore";
+const POINTS_PER_MATCH = 10;
+const POINTS_PER_LEVEL = 100;
+
 const gameState = {
   score: 0,
-  bestScore: 0,
+  bestScore: Number(localStorage.getItem(BEST_SCORE_KEY)) || 0,
   level: 1,
   lives: 3,
   maxLives: 3,
@@ -710,6 +714,45 @@ function drawFeedback() {
 }
 
 /**
+ * Phase 12: Adds points to the score counter, persists best score,
+ * updates the HUD immediately, and advances levels while maintaining score.
+ */
+function addScore(points) {
+  gameState.score += points;
+
+  if (gameState.score > gameState.bestScore) {
+    gameState.bestScore = gameState.score;
+    try {
+      localStorage.setItem(BEST_SCORE_KEY, String(gameState.bestScore));
+    } catch {
+      // Ignore storage errors (e.g., private browsing restrictions)
+    }
+  }
+
+  // Advance level every POINTS_PER_LEVEL while keeping the running score
+  const newLevel = Math.floor(gameState.score / POINTS_PER_LEVEL) + 1;
+  if (newLevel > gameState.level) {
+    gameState.level = newLevel;
+    spawnFloatingText(
+      GAME_CONFIG.width / 2,
+      GAME_CONFIG.height / 2 - 40,
+      `LEVEL ${gameState.level}!`,
+      "#fbbf24"
+    );
+  }
+
+  updateHUD();
+
+  // Brief visual pulse on the HUD score counter
+  if (scoreEl) {
+    scoreEl.classList.remove("score-pop");
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add("score-pop");
+    setTimeout(() => scoreEl.classList.remove("score-pop"), 180);
+  }
+}
+
+/**
  * Checks accurate circle-circle intersections between projectiles and targets.
  * Destroys targets and awards points ONLY when colors match.
  * Incorrect color shots bounce/dissolve without destroying the target or scoring.
@@ -732,14 +775,10 @@ function handleCollisions() {
           targets.splice(j, 1);
           projectiles.splice(i, 1);
 
-          gameState.score += 10;
-          if (gameState.score > gameState.bestScore) {
-            gameState.bestScore = gameState.score;
-          }
-          updateHUD();
+          addScore(POINTS_PER_MATCH);
 
           spawnParticles(t.x, t.y, t.color, 14, 170);
-          spawnFloatingText(t.x, t.y - 6, "+10", t.color);
+          spawnFloatingText(t.x, t.y - 6, `+${POINTS_PER_MATCH}`, t.color);
         } else {
           // Incorrect color: remove projectile only, keep target, no score increase
           projectiles.splice(i, 1);
