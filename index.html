@@ -43,13 +43,63 @@
         <canvas id="gameCanvas" width="800" height="600" aria-label="Color Cannon Game Canvas">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
+
+        <!-- Phase 3: Main Menu Overlay -->
+        <section id="mainMenu" class="menu-overlay" aria-label="Main Menu">
+          <div class="menu-card">
+            <div class="menu-orbs" aria-hidden="true">
+              <span class="orb orb-red"></span>
+              <span class="orb orb-amber"></span>
+              <span class="orb orb-green"></span>
+              <span class="orb orb-cyan"></span>
+              <span class="orb orb-purple"></span>
+            </div>
+
+            <p class="menu-eyebrow">ARCADE SHOOTER</p>
+            <h2 class="menu-title">COLOR CANNON</h2>
+            <p class="menu-description">
+              Aim your cannon, launch vibrant energy orbs, and match colors to clear incoming waves before they reach the deck.
+            </p>
+
+            <div class="menu-actions">
+              <button id="menuPlayBtn" class="menu-btn primary" type="button">PLAY</button>
+              <button id="menuInstructionsBtn" class="menu-btn secondary" type="button">INSTRUCTIONS</button>
+              <button id="menuExitBtn" class="menu-btn danger" type="button">EXIT</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Instructions Modal -->
+        <section id="instructionsModal" class="menu-overlay hidden" aria-label="Game Instructions">
+          <div class="menu-card modal-card">
+            <h2 class="modal-title">HOW TO PLAY</h2>
+            <ul class="instructions-list">
+              <li><strong>Aim:</strong> Move your mouse or drag on touch screens to rotate the cannon.</li>
+              <li><strong>Fire:</strong> Click or tap inside the arena to shoot a colored orb.</li>
+              <li><strong>Match:</strong> Hit matching colors to score points and build combos.</li>
+              <li><strong>Survive:</strong> Clear targets before you run out of lives!</li>
+            </ul>
+            <button id="closeInstructionsBtn" class="menu-btn primary" type="button">BACK</button>
+          </div>
+        </section>
+
+        <!-- Exit Screen -->
+        <section id="exitScreen" class="menu-overlay hidden" aria-label="Exit Screen">
+          <div class="menu-card modal-card">
+            <h2 class="modal-title">THANKS FOR PLAYING!</h2>
+            <p class="menu-description">
+              Ready for another round of Color Cannon?
+            </p>
+            <button id="returnMenuBtn" class="menu-btn primary" type="button">RETURN TO MENU</button>
+          </div>
+        </section>
       </div>
     </main>
 
     <footer class="arcade-footer">
       <p id="statusText" class="status-hint">Aim with mouse or touch • Click to fire</p>
       <div class="footer-actions">
-        <button id="startBtn" class="arcade-btn" type="button">PLAY</button>
+        <button id="startBtn" class="arcade-btn" type="button">MENU</button>
       </div>
     </footer>
   </div>

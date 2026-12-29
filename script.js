@@ -13,6 +13,16 @@ const livesEl = document.getElementById("lives");
 const statusTextEl = document.getElementById("statusText");
 const startBtn = document.getElementById("startBtn");
 
+// Phase 3: Menu & modal elements
+const mainMenuEl = document.getElementById("mainMenu");
+const instructionsModalEl = document.getElementById("instructionsModal");
+const exitScreenEl = document.getElementById("exitScreen");
+const menuPlayBtn = document.getElementById("menuPlayBtn");
+const menuInstructionsBtn = document.getElementById("menuInstructionsBtn");
+const menuExitBtn = document.getElementById("menuExitBtn");
+const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+const returnMenuBtn = document.getElementById("returnMenuBtn");
+
 // Logical game resolution (4:3 arcade canvas)
 const GAME_CONFIG = {
   width: 800,
@@ -176,9 +186,36 @@ function drawTitleOverlay() {
  */
 function render() {
   drawBackground();
-  if (!gameState.isRunning) {
-    drawTitleOverlay();
+}
+
+/**
+ * Shows one menu screen overlay and hides the others.
+ * Pass null to hide all overlays (active gameplay).
+ */
+function setActiveScreen(screen) {
+  mainMenuEl?.classList.toggle("hidden", screen !== "menu");
+  instructionsModalEl?.classList.toggle("hidden", screen !== "instructions");
+  exitScreenEl?.classList.toggle("hidden", screen !== "exit");
+
+  gameState.isRunning = screen === null;
+
+  if (startBtn) {
+    startBtn.textContent = gameState.isRunning ? "MENU" : "PLAY";
   }
+
+  if (statusTextEl) {
+    if (screen === "menu") {
+      statusTextEl.textContent = "Choose PLAY to start • INSTRUCTIONS for controls";
+    } else if (screen === "instructions") {
+      statusTextEl.textContent = "Review controls and press BACK when ready";
+    } else if (screen === "exit") {
+      statusTextEl.textContent = "Game exited — return to menu anytime";
+    } else {
+      statusTextEl.textContent = "Stage active — aim with mouse or touch • Click to fire";
+    }
+  }
+
+  render();
 }
 
 /**
@@ -198,30 +235,27 @@ function updateHUD() {
 }
 
 /**
- * Initializes the arcade workspace.
+ * Initializes the arcade workspace and menu interactions.
  */
 function init() {
   configureCanvas();
   updateHUD();
-  render();
+  setActiveScreen("menu");
 
   window.addEventListener("resize", () => {
     configureCanvas();
     render();
   });
 
-  if (startBtn) {
-    startBtn.addEventListener("click", () => {
-      gameState.isRunning = !gameState.isRunning;
-      startBtn.textContent = gameState.isRunning ? "PAUSE" : "PLAY";
-      if (statusTextEl) {
-        statusTextEl.textContent = gameState.isRunning
-          ? "Stage active — ready for cannon mechanics"
-          : "Aim with mouse or touch • Click to fire";
-      }
-      render();
-    });
-  }
+  menuPlayBtn?.addEventListener("click", () => setActiveScreen(null));
+  menuInstructionsBtn?.addEventListener("click", () => setActiveScreen("instructions"));
+  closeInstructionsBtn?.addEventListener("click", () => setActiveScreen("menu"));
+  menuExitBtn?.addEventListener("click", () => setActiveScreen("exit"));
+  returnMenuBtn?.addEventListener("click", () => setActiveScreen("menu"));
+
+  startBtn?.addEventListener("click", () => {
+    setActiveScreen(gameState.isRunning ? "menu" : null);
+  });
 }
 
 init();
