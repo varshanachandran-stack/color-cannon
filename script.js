@@ -10,6 +10,8 @@ const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("bestScore");
 const levelEl = document.getElementById("level");
 const livesEl = document.getElementById("lives");
+const selectedColorNameEl = document.getElementById("selectedColorName");
+const colorPaletteEl = document.getElementById("colorPalette");
 const statusTextEl = document.getElementById("statusText");
 const startBtn = document.getElementById("startBtn");
 
@@ -42,8 +44,15 @@ const gameState = {
   isRunning: false,
 };
 
-// Arcade orb color palette
-const ORB_COLORS = ["#f43f5e", "#fbbf24", "#4ade80", "#38bdf8", "#a855f7"];
+// Phase 6: Shooting color definitions
+const SHOOT_COLORS = [
+  { name: "RED", hex: "#f43f5e", key: "1" },
+  { name: "AMBER", hex: "#fbbf24", key: "2" },
+  { name: "GREEN", hex: "#4ade80", key: "3" },
+  { name: "CYAN", hex: "#38bdf8", key: "4" },
+  { name: "PURPLE", hex: "#a855f7", key: "5" },
+];
+const ORB_COLORS = SHOOT_COLORS.map((c) => c.hex);
 
 // Phase 4: Cannon object fixed at bottom-center within game boundaries
 const cannon = {
@@ -56,7 +65,8 @@ const cannon = {
   minAngle: -Math.PI + 0.22,
   maxAngle: -0.22,
   speed: 380, // Pixels per second for smooth movement
-  currentColor: ORB_COLORS[3], // Cyan default
+  colorIndex: 3, // Cyan default
+  currentColor: SHOOT_COLORS[3].hex,
 };
 
 // Phase 5: Keyboard input state for smooth movement
@@ -336,7 +346,59 @@ function gameLoop(timestamp) {
 }
 
 /**
- * Handles keyboard press/release events for Arrow keys and A/D controls.
+ * Switches the cannon's active shooting color by palette index.
+ */
+function selectColor(index) {
+  const count = SHOOT_COLORS.length;
+  cannon.colorIndex = ((index % count) + count) % count;
+  const chosen = SHOOT_COLORS[cannon.colorIndex];
+  cannon.currentColor = chosen.hex;
+  updateColorHUD();
+}
+
+/**
+ * Builds the clickable color swatch buttons inside the HUD palette.
+ */
+function buildColorPalette() {
+  if (!colorPaletteEl) return;
+  colorPaletteEl.innerHTML = "";
+
+  SHOOT_COLORS.forEach((color, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "color-swatch";
+    btn.style.backgroundColor = color.hex;
+    btn.style.color = color.hex;
+    btn.title = `${color.name} (Key ${color.key})`;
+    btn.setAttribute("aria-label", `Select ${color.name} color (key ${color.key})`);
+    btn.addEventListener("click", () => selectColor(idx));
+    colorPaletteEl.appendChild(btn);
+  });
+
+  updateColorHUD();
+}
+
+/**
+ * Syncs the active swatch highlight and color name label in the HUD.
+ */
+function updateColorHUD() {
+  const chosen = SHOOT_COLORS[cannon.colorIndex];
+  if (selectedColorNameEl) {
+    selectedColorNameEl.textContent = chosen.name;
+    selectedColorNameEl.style.color = chosen.hex;
+  }
+
+  if (colorPaletteEl) {
+    const swatches = colorPaletteEl.querySelectorAll(".color-swatch");
+    swatches.forEach((swatch, idx) => {
+      swatch.classList.toggle("active", idx === cannon.colorIndex);
+    });
+  }
+}
+
+/**
+ * Handles keyboard press/release events for Arrow keys, A/D movement,
+ * and 1-5 / Q / E color selection.
  */
 function handleKeyChange(event, isPressed) {
   const key = event.key.toLowerCase();
@@ -347,6 +409,17 @@ function handleKeyChange(event, isPressed) {
   } else if (key === "arrowright" || key === "d") {
     input.right = isPressed;
     if (key === "arrowright") event.preventDefault();
+  }
+
+  if (!isPressed) return;
+
+  // Number keys 1-5 pick a specific shooting color
+  if (key >= "1" && key <= String(SHOOT_COLORS.length)) {
+    selectColor(Number(key) - 1);
+  } else if (key === "q") {
+    selectColor(cannon.colorIndex - 1);
+  } else if (key === "e") {
+    selectColor(cannon.colorIndex + 1);
   }
 }
 
@@ -386,7 +459,7 @@ function setActiveScreen(screen) {
     } else if (screen === "exit") {
       statusTextEl.textContent = "Game exited — return to menu anytime";
     } else {
-      statusTextEl.textContent = "Move: Arrow Keys or A / D";
+      statusTextEl.textContent = "Move: Arrow Keys / A-D • Color: 1-5 or Q / E";
     }
   }
 
@@ -414,6 +487,7 @@ function updateHUD() {
  */
 function init() {
   configureCanvas();
+  buildColorPalette();
   updateHUD();
   setActiveScreen("menu");
 

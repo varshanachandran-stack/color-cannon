@@ -149,6 +149,47 @@ body {
   box-shadow: 0 0 8px rgba(244, 114, 182, 0.85);
 }
 
+/* Phase 6: Color Selector on HUD */
+.color-pill {
+  min-width: auto;
+  padding: 4px 10px;
+}
+
+.color-palette {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+}
+
+.color-swatch {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.color-swatch:hover {
+  opacity: 0.9;
+  transform: scale(1.1);
+}
+
+.color-swatch.active {
+  opacity: 1;
+  border-color: #f8fafc;
+  transform: scale(1.22);
+  box-shadow: 0 0 10px currentColor;
+}
+
+#selectedColorName {
+  color: var(--text-primary);
+  letter-spacing: 0.06em;
+}
+
 /* Main Stage / Responsive Canvas Frame */
 .stage-container {
   flex: 1;
