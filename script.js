@@ -128,7 +128,7 @@ const PROJECTILE_CONFIG = {
   speed: 620,
 };
 
-// Phase 14: Level definitions (Level 1 is beginner-friendly)
+// Phase 14 & 16: Level definitions (Level 1 warm-up, Level 2+ progressively harder)
 const LEVEL_CONFIGS = {
   1: {
     name: "LEVEL 1 • WARM-UP",
@@ -137,21 +137,38 @@ const LEVEL_CONFIGS = {
     maxSpeed: 70,
     maxDrift: 12,
     spawnInterval: 2.1,
+    waveChance: 0,
     hint: "Use ←/→ or A/D to move • 1-5 / Q-E for color • Space to shoot",
   },
-  default: {
-    name: "ARCADE MODE",
-    allowedColorIndexes: [0, 1, 2, 3, 4], // All 5 colors
-    minSpeed: 70,
-    maxSpeed: 150,
-    maxDrift: 40,
-    spawnInterval: 1.15,
+  2: {
+    name: "LEVEL 2 • COLOR SURGE",
+    allowedColorIndexes: [0, 1, 2, 3, 4], // All 5 colors introduced
+    minSpeed: 85,
+    maxSpeed: 145,
+    maxDrift: 48,
+    spawnInterval: 1.05,
+    waveChance: 0.25, // Occasional double-target spawn
     hint: "",
   },
 };
 
 function getCurrentLevelConfig() {
-  return LEVEL_CONFIGS[gameState.level] || LEVEL_CONFIGS.default;
+  if (LEVEL_CONFIGS[gameState.level]) {
+    return LEVEL_CONFIGS[gameState.level];
+  }
+
+  // Progressive difficulty scaling for Level 3+
+  const extraLevels = Math.max(0, gameState.level - 2);
+  return {
+    name: `LEVEL ${gameState.level} • OVERDRIVE`,
+    allowedColorIndexes: [0, 1, 2, 3, 4],
+    minSpeed: 85 + extraLevels * 12,
+    maxSpeed: 145 + extraLevels * 18,
+    maxDrift: Math.min(85, 48 + extraLevels * 6),
+    spawnInterval: Math.max(0.55, 1.05 - extraLevels * 0.08),
+    waveChance: Math.min(0.5, 0.25 + extraLevels * 0.05),
+    hint: "",
+  };
 }
 const targets = [];
 const TARGET_CONFIG = {
@@ -634,8 +651,12 @@ function update(dt) {
   // Spawn incoming targets on an interval tuned to the current level
   targetSpawnTimer -= dt;
   if (targetSpawnTimer <= 0) {
+    const cfg = getCurrentLevelConfig();
     spawnTarget();
-    targetSpawnTimer = getCurrentLevelConfig().spawnInterval;
+    if (Math.random() < (cfg.waveChance || 0)) {
+      spawnTarget(); // Extra simultaneous target in Level 2+
+    }
+    targetSpawnTimer = cfg.spawnInterval;
   }
 
   // Move targets and keep them inside canvas boundaries
