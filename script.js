@@ -24,6 +24,11 @@ const mainMenuEl = document.getElementById("mainMenu");
 const instructionsModalEl = document.getElementById("instructionsModal");
 const exitScreenEl = document.getElementById("exitScreen");
 const gameOverScreenEl = document.getElementById("gameOverScreen");
+const victoryScreenEl = document.getElementById("victoryScreen");
+const winScoreEl = document.getElementById("winScore");
+const winBestScoreEl = document.getElementById("winBestScore");
+const winRestartBtn = document.getElementById("winRestartBtn");
+const winMenuBtn = document.getElementById("winMenuBtn");
 const levelCompleteScreenEl = document.getElementById("levelCompleteScreen");
 const levelCompleteTitleEl = document.getElementById("levelCompleteTitle");
 const lcScoreEl = document.getElementById("lcScore");
@@ -1029,6 +1034,16 @@ function addScore(points) {
     }
   }
 
+  // Trigger final Victory screen when Level 2 target score (200) is reached
+  if (gameState.level === 2 && gameState.score >= POINTS_PER_LEVEL * 2) {
+    saveProgress();
+    if (winScoreEl) winScoreEl.textContent = gameState.score;
+    if (winBestScoreEl) winBestScoreEl.textContent = gameState.bestScore;
+    updateHUD();
+    setActiveScreen("victory");
+    return;
+  }
+
   // Trigger Level 1 completion overlay when target score is reached
   if (gameState.level === 1 && gameState.score >= POINTS_PER_LEVEL) {
     saveProgress();
@@ -1318,6 +1333,7 @@ function setActiveScreen(screen) {
   exitScreenEl?.classList.toggle("hidden", screen !== "exit");
   gameOverScreenEl?.classList.toggle("hidden", screen !== "gameover");
   levelCompleteScreenEl?.classList.toggle("hidden", screen !== "levelcomplete");
+  victoryScreenEl?.classList.toggle("hidden", screen !== "victory");
 
   gameState.isRunning = screen === null;
 
@@ -1345,6 +1361,8 @@ function setActiveScreen(screen) {
       statusTextEl.textContent = `Game Over — ${gameState.misses}/${gameState.maxMisses} misses reached`;
     } else if (screen === "levelcomplete") {
       statusTextEl.textContent = "Level 1 Complete! Click NEXT LEVEL to continue";
+    } else if (screen === "victory") {
+      statusTextEl.textContent = "Victory! You cleared Color Cannon!";
     } else {
       statusTextEl.textContent = "Move: Arrow / A-D • Shoot: Spacebar • Color: 1-5 / Q-E";
     }
@@ -1404,6 +1422,14 @@ function init() {
     setActiveScreen(null);
   });
   lcMenuBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen("menu");
+  });
+  winRestartBtn?.addEventListener("click", () => {
+    resetGame();
+    setActiveScreen(null);
+  });
+  winMenuBtn?.addEventListener("click", () => {
     resetGame();
     setActiveScreen("menu");
   });

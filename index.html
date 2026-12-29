@@ -128,7 +128,26 @@
           </div>
         </section>
 
-        <!-- Phase 13: Game Over Screen -->
+        <!-- Phase 21: Final Victory / Game Win Screen -->
+        <section id="victoryScreen" class="menu-overlay hidden" aria-label="Victory Screen">
+          <div class="menu-card modal-card">
+            <p class="menu-eyebrow">YOU WIN!</p>
+            <h2 class="modal-title">VICTORY!</h2>
+            <p class="menu-description">
+              You conquered Color Cannon and cleared all stages!
+            </p>
+            <p class="menu-description">
+              Final Score: <strong id="winScore">0</strong> &nbsp;•&nbsp;
+              Best: <strong id="winBestScore">0</strong>
+            </p>
+            <div class="menu-actions">
+              <button id="winRestartBtn" class="menu-btn primary" type="button">RESTART</button>
+              <button id="winMenuBtn" class="menu-btn secondary" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Phase 13 & 21: Game Over / Lose Screen -->
         <section id="gameOverScreen" class="menu-overlay hidden" aria-label="Game Over">
           <div class="menu-card modal-card">
             <p class="menu-eyebrow danger-text">MISS LIMIT REACHED</p>
@@ -139,7 +158,7 @@
               Level: <strong id="finalLevel">1</strong>
             </p>
             <div class="menu-actions">
-              <button id="retryBtn" class="menu-btn primary" type="button">PLAY AGAIN</button>
+              <button id="retryBtn" class="menu-btn primary" type="button">RESTART</button>
               <button id="gameOverMenuBtn" class="menu-btn secondary" type="button">MAIN MENU</button>
             </div>
           </div>
